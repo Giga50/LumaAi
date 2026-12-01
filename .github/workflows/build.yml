@@ -1,132 +1,122 @@
+
 name: Build LumaAI ARM
 
 on:
-workflow_dispatch:
-push:
-branches:
-- main
+  workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
-build:
-runs-on: windows-2022
+  build:
+    runs-on: windows-2022
 
-steps:
-  - name: Checkout
-    uses: actions/checkout@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-  - name: Setup MSBuild
-    uses: microsoft/setup-msbuild@v2
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
 
-  - name: Generate Assets
-    shell: pwsh
-    run: |
-      $ErrorActionPreference = "Stop"
-      ./scripts/GenerateAssets.ps1
+      - name: Generate Assets
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          ./scripts/GenerateAssets.ps1
 
-  - name: Build ARM APPX
-    shell: pwsh
-    run: |
-      $ErrorActionPreference = "Stop"
+      - name: Build ARM APPX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
 
-      msbuild LumaAI.sln /restore /m `
-        /p:Configuration=Release `
-        /p:Platform=ARM `
-        /p:AppxBundle=Never `
-        /p:AppxPackageSigningEnabled=false `
-        /p:UapAppxPackageBuildMode=SideloadOnly `
-        /p:GenerateAppxPackageOnBuild=true `
-        /verbosity:minimal
+          msbuild LumaAI.sln /restore /m `
+            /p:Configuration=Release `
+            /p:Platform=ARM `
+            /p:AppxBundle=Never `
+            /p:AppxPackageSigningEnabled=false `
+            /p:UapAppxPackageBuildMode=SideloadOnly `
+            /p:GenerateAppxPackageOnBuild=true `
+            /verbosity:minimal
 
-      if ($LASTEXITCODE -ne 0) {
-        throw "ARM APPX build failed"
-      }
+          if ($LASTEXITCODE -ne 0) {
+            throw "ARM APPX build failed"
+          }
 
-  - name: Sign APPX and prepare installer
-    shell: pwsh
-    run: |
-      $ErrorActionPreference = "Stop"
+      - name: Sign APPX and prepare installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
 
-      $appx = Get-ChildItem -Path . -Recurse -Filter *.appx |
-        Where-Object {
-          $_.FullName -notmatch '\\Dependencies\\|\\AppxPackages\\'
-        } |
-        Sort-Object LastWriteTime -Descending |
-        Select-Object -First 1
+          $appx = Get-ChildItem -Path . -Recurse -Filter *.appx |
+            Where-Object {
+              $_.FullName -notmatch '\\Dependencies\\|\\AppPackages\\|\\obj\\'
+            } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
 
-      if (!$appx) {
-        throw "APPX not found"
-      }
+          if (!$appx) {
+            throw "APPX not found"
+          }
 
-      $cert = New-SelfSignedCertificate `
-        -Type Custom `
-        -Subject "CN=Giga50" `
-        -KeyAlgorithm RSA `
-        -KeyLength 2048 `
-        -HashAlgorithm SHA256 `
-        -KeyUsage DigitalSignature `
-        -CertStoreLocation "Cert:\CurrentUser\My" `
-        -NotAfter (Get-Date).AddYears(5) `
-        -TextExtension @(
-          "2.5.29.37={text}1.3.6.1.5.5.7.3.3"
-        )
+          $cert = New-SelfSignedCertificate `
+            -Type Custom `
+            -Subject "CN=Giga50" `
+            -KeyAlgorithm RSA `
+            -KeyLength 2048 `
+            -HashAlgorithm SHA256 `
+            -KeyUsage DigitalSignature `
+            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -NotAfter (Get-Date).AddYears(5) `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3")
 
-      $password = ConvertTo-SecureString `
-        "LumaAI-build-password" `
-        -AsPlainText -Force
+          $passwordText = "LumaAI-build-password"
+          $password = ConvertTo-SecureString $passwordText -AsPlainText -Force
 
-      $pfxPath = Join-Path $PWD "Giga50.pfx"
-      $cerPath = Join-Path $PWD "Giga50.cer"
+          $pfxPath = Join-Path $PWD "Giga50.pfx"
+          $cerPath = Join-Path $PWD "Giga50.cer"
 
-      Export-PfxCertificate `
-        -Cert $cert `
-        -FilePath $pfxPath `
-        -Password $password | Out-Null
+          Export-PfxCertificate -Cert $cert -FilePath $pfxPath -Password $password | Out-Null
+          Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
 
-      Export-Certificate `
-        -Cert $cert `
-        -FilePath $cerPath | Out-Null
+          $sdkPath = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
 
-      $sdkPath = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+          $signTool = Get-ChildItem $sdkPath -Filter signtool.exe -Recurse |
+            Where-Object {
+              $_.FullName -match '\\x64\\signtool.exe$'
+            } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
 
-      $signTool = Get-ChildItem $sdkPath `
-        -Filter signtool.exe -Recurse |
-        Where-Object {
-          $_.FullName -match '\\x64\\signtool.exe$'
-        } |
-        Sort-Object FullName -Descending |
-        Select-Object -First 1
+          if (!$signTool) {
+            throw "SignTool not found"
+          }
 
-      if (!$signTool) {
-        throw "SignTool not found"
-      }
+          & $signTool.FullName sign /fd SHA256 /f $pfxPath /p $passwordText $appx.FullName
 
-      & $signTool.FullName sign `
-        /fd SHA256 `
-        /f $pfxPath `
-        /p "LumaAI-build-password" `
-        $appx.FullName
+          if ($LASTEXITCODE -ne 0) {
+            throw "APPX signing failed"
+          }
 
-      if ($LASTEXITCODE -ne 0) {
-        throw "APPX signing failed"
-      }
+          $output = Join-Path $PWD "output"
+          New-Item -ItemType Directory -Force $output | Out-Null
 
-      $output = Join-Path $PWD "output"
-      New-Item -ItemType Directory -Force $output | Out-Null
+          Copy-Item $appx.FullName (Join-Path $output "LumaAI-ARM.appx")
+          Copy-Item $cerPath (Join-Path $output "Giga50.cer")
 
-      Copy-Item $appx.FullName "$output\LumaAI-ARM.appx"
-      Copy-Item $cerPath "$output\Giga50.cer"
+          $zipPath = Join-Path $PWD "LumaAI-ARM-Signed.zip"
 
-      Compress-Archive `
-        -Path "$output\LumaAI-ARM.appx", "$output\Giga50.cer" `
-        -DestinationPath "$PWD\LumaAI-ARM-Signed.zip" `
-        -Force
+          Compress-Archive `
+            -Path (Join-Path $output "LumaAI-ARM.appx"), (Join-Path $output "Giga50.cer") `
+            -DestinationPath $zipPath `
+            -Force
 
-      $size = (Get-Item "$PWD\LumaAI-ARM-Signed.zip").Length
-      Write-Host "Installer size: $([math]::Round($size / 1MB, 2)) MB"
+          $size = (Get-Item $zipPath).Length
+          Write-Host "Installer size: $([math]::Round($size / 1MB, 2)) MB"
 
-  - name: Upload signed installer
-    uses: actions/upload-artifact@v4
-    with:
-      name: LumaAI-ARM-Signed
-      path: LumaAI-ARM-Signed.zip
-      if-no-files-found: error
+      - name: Upload signed installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumaAI-ARM-Signed
+          path: LumaAI-ARM-Signed.zip
+          if-no-files-found: error
+          
