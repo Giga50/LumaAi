@@ -46,8 +46,7 @@
                       VerticalScrollBarVisibility="Auto"
                       Padding="10">
 
-            <StackPanel x:Name="MessagesPanel"
-                        Spacing="8"/>
+            <StackPanel x:Name="MessagesPanel"/>
         </ScrollViewer>
 
         <Border Grid.Row="2"
