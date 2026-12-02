@@ -4,80 +4,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="#101116">
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-
-        <Border Grid.Row="0"
-                Background="#171820"
-                Padding="16">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <StackPanel>
-                    <TextBlock Text="LumaAI"
-                               FontSize="25"
-                               FontWeight="Bold"
-                               Foreground="White"/>
-
-                    <TextBlock Text="QWIN 1"
-                               FontSize="12"
-                               Foreground="#A99BFF"/>
-                </StackPanel>
-
-                <Button Grid.Column="1"
-                        x:Name="NewChatButton"
-                        Content="＋"
-                        FontSize="24"
-                        Background="#7965ED"
-                        Foreground="White"
-                        Click="NewChatButton_Click"/>
-            </Grid>
-        </Border>
-
-        <ScrollViewer Grid.Row="1"
-                      x:Name="MessagesScroll"
-                      VerticalScrollBarVisibility="Auto"
-                      Padding="10">
-
-            <StackPanel x:Name="MessagesPanel"/>
-        </ScrollViewer>
-
-        <Border Grid.Row="2"
-                Background="#171820"
-                Padding="10">
-
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <TextBox x:Name="MessageInput"
-                         PlaceholderText="Напиши сообщение..."
-                         Background="#252631"
-                         Foreground="White"
-                         BorderThickness="0"
-                         FontSize="16"
-                         MinHeight="48"
-                         VerticalContentAlignment="Center"
-                         KeyDown="MessageInput_KeyDown"/>
-
-                <Button Grid.Column="1"
-                        x:Name="SendButton"
-                        Content="➤"
-                        FontSize="20"
-                        Margin="8,0,0,0"
-                        Background="#7965ED"
-                        Foreground="White"
-                        Click="SendButton_Click"/>
-            </Grid>
-        </Border>
+    <Grid Background="#101116">
+        <WebView
+            x:Name="ChatWebView"
+            Source="https://giga50.github.io/LumaAi/"
+            IsJavaScriptEnabled="True"
+            DefaultBackgroundColor="#101116"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"/>
     </Grid>
 </Page>
