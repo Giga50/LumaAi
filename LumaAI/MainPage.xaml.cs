@@ -5,7 +5,8 @@ namespace LumaAI
 {
     public sealed partial class MainPage : Page
     {
-        private const string ChatUrl = "https://giga50.github.io/LumaAi/";
+        private const string ChatUrl =
+            "https://giga50.github.io/LumaAi/";
 
         public MainPage()
         {
