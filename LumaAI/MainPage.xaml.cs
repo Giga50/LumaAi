@@ -15,7 +15,7 @@ namespace LumaAI
     public sealed partial class MainPage : Page
     {
         private const string ApiUrl =
-            "https://lumaai-api.djdhhfjfjf887.workers.dev/chat";
+            "https://lumaai-compat-proxy.onrender.com/chat";
 
         private static readonly HttpClient Client = new HttpClient();
 
