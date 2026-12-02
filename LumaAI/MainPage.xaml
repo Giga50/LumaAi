@@ -7,8 +7,6 @@
     <Grid Background="#101116">
         <WebView
             x:Name="ChatWebView"
-            Source="https://giga50.github.io/LumaAi/"
-            IsJavaScriptEnabled="True"
             DefaultBackgroundColor="#101116"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Stretch"/>
