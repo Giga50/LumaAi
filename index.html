@@ -5,158 +5,205 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101116">
 <title>LumaAI QWIN 1</title>
+
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:#101116;color:#fff;font-family:Arial,sans-serif}
-.app{max-width:850px;margin:auto;height:100%;height:100dvh;display:flex;flex-direction:column}
-header{padding:15px 18px;background:#191923;border-bottom:1px solid #333;display:flex;align-items:center}
+body{background:#101116;color:white;font-family:Arial,sans-serif}
+.app{max-width:850px;margin:auto;height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{padding:15px;background:#191923;border-bottom:1px solid #333;display:flex;align-items:center}
 .logo{background:#7965ed;padding:11px 15px;border-radius:12px;font-size:23px;font-weight:bold;margin-right:12px}
 h2{margin:0;font-size:22px}
 .model{color:#b9aaff;margin-top:4px;font-size:13px}
-#status{margin-left:auto;color:#aaa;font-size:12px;text-align:right}
-#messages{flex:1;overflow-y:auto;padding:16px;overscroll-behavior:contain}
+#status{margin-left:auto;color:#aaa;font-size:12px}
+#messages{flex:1;overflow-y:auto;padding:16px}
 .msg{padding:13px 15px;border-radius:15px;margin:10px 0;max-width:88%;white-space:pre-wrap;overflow-wrap:break-word;line-height:1.45}
 .bot{background:#292a36;margin-right:auto}
 .user{background:#7965ed;margin-left:auto}
 .error{background:#542b35}
-footer{display:flex;padding:10px;gap:8px;background:#191923;border-top:1px solid #333;flex-shrink:0}
+footer{display:flex;padding:10px;gap:8px;background:#191923;border-top:1px solid #333}
 textarea{flex:1;min-width:0;max-height:120px;background:#252532;color:white;border:1px solid #444;border-radius:12px;padding:13px;font-size:16px;resize:none;font-family:inherit}
 button{background:#7965ed;color:white;border:0;border-radius:12px;padding:0 17px;font-size:19px;min-width:48px}
 button:disabled{opacity:.5}
-#newChat{margin-left:10px;padding:8px 11px;font-size:13px;min-width:0}
+#newChat{margin-left:10px;padding:8px;font-size:13px;min-width:0}
 </style>
 </head>
+
 <body>
 <div class="app">
+
 <header>
 <div class="logo">L</div>
 <div>
 <h2>LumaAI</h2>
 <div class="model">QWIN 1</div>
 </div>
-<button id="newChat" type="button">Новый чат</button>
+<button id="newChat">Новый чат</button>
 <div id="status">Подключение...</div>
 </header>
+
 <div id="messages">
 <div class="msg bot">Привет! Я LumaAI. Чем могу помочь?</div>
 </div>
+
 <footer>
 <textarea id="input" rows="1" placeholder="Напиши сообщение..."></textarea>
-<button id="send" type="button">➤</button>
+<button id="send">➤</button>
 </footer>
+
 </div>
 
 <script>
 (function(){
 "use strict";
-var API="https://lumaai-compat-proxy.onrender.com/chat";
-var HEALTH="https://lumaai-compat-proxy.onrender.com/health";
-var messages=document.getElementById("messages");
-var input=document.getElementById("input");
-var send=document.getElementById("send");
-var status=document.getElementById("status");
-var newChat=document.getElementById("newChat");
-var history=[];
+
+/* CLOUDFLARE WORKER */
+var API = "https://lumaai-api.djdhhfjfjf887.workers.dev/chat";
+var HEALTH = "https://lumaai-api.djdhhfjfjf887.workers.dev/health";
+
+var messages = document.getElementById("messages");
+var input = document.getElementById("input");
+var send = document.getElementById("send");
+var status = document.getElementById("status");
+var newChat = document.getElementById("newChat");
+
+var history = [];
 
 function addMessage(text,type){
- var el=document.createElement("div");
- el.className="msg "+type;
- el.textContent=text;
- messages.appendChild(el);
- messages.scrollTop=messages.scrollHeight;
+    var el = document.createElement("div");
+    el.className = "msg " + type;
+    el.textContent = text;
+    messages.appendChild(el);
+    messages.scrollTop = messages.scrollHeight;
 }
 
 function sendMessage(){
- var message=input.value.replace(/^\s+|\s+$/g,"");
- if(!message||send.disabled)return;
+    var message = input.value.replace(/^\s+|\s+$/g,"");
 
- input.value="";
- addMessage(message,"user");
- send.disabled=true;
- status.textContent="Думаю...";
+    if(!message || send.disabled) return;
 
- var xhr=new XMLHttpRequest();
- xhr.open("POST",API,true);
- xhr.setRequestHeader("Content-Type","application/json");
- xhr.timeout=65000;
+    input.value = "";
+    addMessage(message,"user");
 
- var previousHistory=history.slice(-12);
+    send.disabled = true;
+    status.textContent = "Думаю...";
 
- xhr.onreadystatechange=function(){
-  if(xhr.readyState!==4)return;
-  send.disabled=false;
+    var xhr = new XMLHttpRequest();
 
-  if(xhr.status>=200&&xhr.status<300){
-   try{
-    var data=JSON.parse(xhr.responseText);
-    var reply=data.reply||data.response||"Сервер вернул пустой ответ.";
-    addMessage(reply,"bot");
-    history.push({role:"user",content:message});
-    history.push({role:"assistant",content:reply});
-    history=history.slice(-12);
-    status.textContent="В сети";
-   }catch(e){
-    addMessage("Ошибка чтения ответа сервера","bot error");
-    status.textContent="Ошибка";
-   }
-  }else{
-   addMessage("Ошибка HTTP "+xhr.status,"bot error");
-   status.textContent="Ошибка";
-  }
- };
+    xhr.open("POST",API,true);
+    xhr.setRequestHeader("Content-Type","application/json");
+    xhr.timeout = 65000;
 
- xhr.onerror=function(){
-  send.disabled=false;
-  status.textContent="Нет соединения";
-  addMessage("Не удалось подключиться к серверу. Проверь интернет.","bot error");
- };
+    xhr.onreadystatechange = function(){
+        if(xhr.readyState !== 4) return;
 
- xhr.ontimeout=function(){
-  send.disabled=false;
-  status.textContent="Тайм-аут";
-  addMessage("Сервер слишком долго не отвечает.","bot error");
- };
+        send.disabled = false;
 
- try{
-  xhr.send(JSON.stringify({message:message,history:previousHistory}));
- }catch(e){
-  send.disabled=false;
-  status.textContent="Ошибка";
-  addMessage("Ошибка отправки: "+e.message,"bot error");
- }
+        if(xhr.status >= 200 && xhr.status < 300){
+            try{
+                var data = JSON.parse(xhr.responseText);
+
+                var reply =
+                    data.reply ||
+                    data.response ||
+                    data.answer ||
+                    data.result;
+
+                if(!reply) reply = "Сервер вернул пустой ответ.";
+
+                addMessage(reply,"bot");
+
+                history.push(
+                    {role:"user",content:message},
+                    {role:"assistant",content:reply}
+                );
+
+                history = history.slice(-12);
+                status.textContent = "Cloudflare подключён";
+
+            }catch(e){
+                addMessage("Ошибка чтения ответа: "+xhr.responseText,"bot error");
+                status.textContent = "Ошибка ответа";
+            }
+        }else{
+            addMessage(
+                "Ошибка HTTP "+xhr.status+": "+xhr.responseText,
+                "bot error"
+            );
+            status.textContent = "Ошибка";
+        }
+    };
+
+    xhr.onerror = function(){
+        send.disabled = false;
+        status.textContent = "Нет соединения";
+        addMessage(
+            "Не удалось подключиться к Cloudflare. Проверь CORS и адрес Worker.",
+            "bot error"
+        );
+    };
+
+    xhr.ontimeout = function(){
+        send.disabled = false;
+        status.textContent = "Тайм-аут";
+        addMessage("Cloudflare слишком долго не отвечает.","bot error");
+    };
+
+    try{
+        xhr.send(JSON.stringify({
+            message:message,
+            history:history.slice(-12)
+        }));
+    }catch(e){
+        send.disabled = false;
+        status.textContent = "Ошибка";
+        addMessage(e.message,"bot error");
+    }
 }
 
-send.onclick=sendMessage;
+send.onclick = sendMessage;
 
-input.onkeydown=function(e){
- e=e||window.event;
- if(e.key==="Enter"&&!e.shiftKey){
-  if(e.preventDefault)e.preventDefault();
-  sendMessage();
-  return false;
- }
+input.onkeydown = function(e){
+    if(e.key === "Enter" && !e.shiftKey){
+        if(e.preventDefault) e.preventDefault();
+        sendMessage();
+        return false;
+    }
 };
 
-newChat.onclick=function(){
- history=[];
- messages.innerHTML="";
- addMessage("Новый диалог. Чем могу помочь?","bot");
- status.textContent="Новый чат";
- input.focus();
+newChat.onclick = function(){
+    history = [];
+    messages.innerHTML = "";
+    addMessage("Новый диалог. Чем могу помочь?","bot");
+    status.textContent = "Новый чат";
+    input.focus();
 };
 
-var health=new XMLHttpRequest();
+/* Проверка Cloudflare */
+var health = new XMLHttpRequest();
+
 health.open("GET",HEALTH,true);
-health.timeout=15000;
-health.onreadystatechange=function(){
- if(health.readyState===4){
-  status.textContent=health.status===200?"В сети":"Сервер недоступен";
- }
+health.timeout = 15000;
+
+health.onreadystatechange = function(){
+    if(health.readyState === 4){
+        status.textContent =
+            health.status === 200
+            ? "подключёно"
+            : "Worker: HTTP "+health.status;
+    }
 };
-health.onerror=function(){status.textContent="Нет соединения";};
-health.ontimeout=function(){status.textContent="Нет ответа";};
+
+health.onerror = function(){
+    status.textContent = "Нет соединения";
+};
+
+health.ontimeout = function(){
+    status.textContent = "Тайм-аут";
+};
+
 health.send();
+
 })();
 </script>
 </body>
